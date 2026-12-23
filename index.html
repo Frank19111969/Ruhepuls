@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ruhepuls</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--surface:#12181C;--surface-2:#1C2429;--ink:#EEF2F3;--ink-2:#97A2A9;--line:#2A353D;
+--green:#6CCB45;--blue:#43B0F0;--yellow:#F5C531;--red:#F0393C;
+--num:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--txt:"Barlow",system-ui,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--txt);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.app{max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px))}
+.chip{font-weight:600;padding:.7em 1em;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;gap:9px}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--ink-2)}
+.chip.ok i{background:var(--green)}.chip.warn i{background:var(--yellow)}.chip.bad i{background:var(--red)}
+.tabs{display:flex;gap:4px;margin:12px 0;background:var(--surface-2);border-radius:12px;padding:4px}
+.tabs button{flex:1;border:0;background:none;color:var(--ink-2);font-weight:600;padding:.65em 0;border-radius:9px}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink)}
+.bpm{font:700 clamp(130px,44vw,250px)/.9 var(--num);text-align:center;font-variant-numeric:tabular-nums;margin-top:12px}
+.sub{text-align:center;color:var(--ink-2);margin:4px 0 12px}
+canvas{display:block;width:100%;height:110px;background:var(--surface);border-radius:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin:14px 0}
+.grid div{padding:10px 4px;border-bottom:1px solid var(--line)}
+.grid div:nth-child(even){border-left:1px solid var(--line);padding-left:14px}
+.grid b{display:block;font:600 42px/1.05 var(--num);font-variant-numeric:tabular-nums}
+.grid span{color:var(--ink-2)}
+.row{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;border:1px solid var(--line);background:none;border-radius:12px;padding:.95em .6em;font-weight:700;min-height:52px}
+.btn.main{background:var(--green);color:#081004;border-color:var(--green)}
+.btn.stop{background:var(--surface-2)}
+.btn.del{color:var(--red)}
+.seg button{flex:1;border:1px solid var(--line);background:none;border-radius:10px;padding:.7em;color:var(--ink-2);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--surface-2);color:var(--ink);border-color:var(--ink-2)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}
+.box p{margin:4px 0}
+.mut{color:var(--ink-2)} .small{font-size:14px}
+.opt{display:flex;gap:12px;align-items:flex-start;margin-top:14px}
+.opt input{width:22px;height:22px;margin-top:2px;accent-color:var(--green);flex:none}
+.item{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+.item b{font-size:17px}
+h2{font-size:18px;margin:24px 0 4px}
+.ext{color:var(--red)}.cpl,.run{color:#FF7BD5}.unk{color:var(--yellow)}.art{color:var(--ink-2)}
+svg{display:block;width:100%;height:auto}
+input[type=date]{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:.7em;flex:1;min-width:0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:5px 2px;border-bottom:1px solid var(--line);font-weight:500}
+td:first-child,th:first-child{text-align:left}th{color:var(--ink-2)}
+#dark{position:fixed;inset:0;background:#000;z-index:20;touch-action:none;user-select:none}
+#dark div{position:absolute;color:#3a4247;font:600 40px/1.1 var(--num)}
+#dark small{display:block;font:400 13px var(--txt)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#fff;color:#111;border-radius:12px;padding:12px 16px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<main class="app">
+  <button class="chip" id="chip"><i></i><span>Gurt verbinden</span></button>
+  <div class="tabs" role="tablist"><button role="tab" id="tLive" aria-selected="true">Messen</button><button role="tab" id="tHist" aria-selected="false">Aufzeichnungen</button></div>
+
+  <section id="live">
+    <div class="box" id="noBt" hidden>Bluetooth geht hier nicht. Öffne die App in Chrome auf Android oder am PC in Chrome oder Edge.</div>
+    <div class="bpm" id="bpm">--</div>
+    <div class="sub" id="state">Gurt anlegen, Elektroden anfeuchten, verbinden</div>
+    <canvas id="trace" aria-label="Laufendes EKG"></canvas>
+    <div class="grid">
+      <div><b id="vDur">0:00</b><span>Dauer</span></div><div><b id="vExt">0</b><span>mögl. Extraschläge</span></div>
+      <div><b id="vAvg">--</b><span>Ø Puls</span></div><div><b id="vMin">--</b><span>Tiefster Puls (1 min)</span></div>
+    </div>
+    <div class="row seg" id="tags"><button aria-pressed="true">Ruhe</button><button aria-pressed="false">Arbeit</button><button aria-pressed="false">Schlaf</button></div>
+    <div class="row"><button class="btn main" id="go">Aufzeichnung starten</button><button class="btn" id="darkBtn" hidden>Bildschirm schwarz</button></div>
+    <label class="opt"><input type="checkbox" id="bg"><span>Mit gesperrtem Handy weiterlaufen (Versuch)<br><span class="mut small">Spielt einen lautlosen Ton, damit Android die App nicht anhält. Kann laufende Musik stoppen.</span></span></label>
+  </section>
+
+  <section id="hist" hidden>
+    <div id="list"></div>
+    <div class="box"><b>Alte Aufzeichnungen löschen</b><p class="mut small" id="used"></p>
+      <label class="small" for="delDate">Alles löschen, was vor diesem Tag begann:</label>
+      <div class="row"><input type="date" id="delDate"><button class="btn del" id="delOld">Löschen</button></div></div>
+  </section>
+  <section id="detail" hidden></section>
+</main>
+<div id="dark" hidden><div></div></div>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const median = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const two = n => String(n).padStart(2, '0');
+const dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60); };
+const clock = (t, sec) => new Date(t).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', ...(sec ? {second: '2-digit'} : {})});
+const day = t => new Date(t).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
+const nf = (v, d) => v.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
+let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3500); }
+const arm = {}; function twice(k) { const n = Date.now(); if (arm[k] && n - arm[k] < 3500) { arm[k] = 0; return true; } arm[k] = n; return false; }
+
+/* ---------- Speicher (IndexedDB). Es wird nie automatisch gelöscht. ---------- */
+let dbP; const db = () => dbP || (dbP = new Promise((ok, no) => {
+  const q = indexedDB.open('ruhepuls', 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore('recs', {keyPath: 'id'}); q.result.createObjectStore('ecg', {keyPath: ['sid', 's0']}).createIndex('t', ['sid', 't0']); };
+  q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+}));
+const req = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+async function put(st, v) { const t = (await db()).transaction(st, 'readwrite'); t.objectStore(st).put(v); return new Promise((ok, no) => { t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); }
+const allRecs = async () => (await req((await db()).transaction('recs').objectStore('recs').getAll())).sort((a, b) => b.id - a.id);
+async function delRec(id) { const t = (await db()).transaction(['recs', 'ecg'], 'readwrite'); t.objectStore('recs').delete(id); t.objectStore('ecg').delete(IDBKeyRange.bound([id, 0], [id, Infinity])); return new Promise((ok, no) => { t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+async function readEcg(sid, s, n) { // fehlende Werte = null
+  const out = new Array(n).fill(null); let t0 = null;
+  const cs = await req((await db()).transaction('ecg').objectStore('ecg').getAll(IDBKeyRange.bound([sid, Math.max(0, s - CHUNK)], [sid, s + n])));
+  for (const c of cs) for (let i = 0; i < c.d.length; i++) { const k = c.s0 + i - s; if (k >= 0 && k < n) { out[k] = c.d[i]; if (t0 == null) t0 = c.t0 + (i - k) / HZ * 1000; } }
+  return {v: out, t0};
+}
+async function sampleAt(sid, t) {
+  const c = await req((await db()).transaction('ecg').objectStore('ecg').index('t').openCursor(IDBKeyRange.bound([sid, 0], [sid, t]), 'prev'));
+  return c ? c.value.s0 + Math.min(c.value.d.length, Math.round((t - c.value.t0) / 1000 * HZ)) : 0;
+}
+
+/* ---------- Gurt ---------- */
+const PMD = n => `fb005c8${n}-02e7-f387-1cad-8acd2d8df0c8`;
+const HZ = 130, ECG_HZ = HZ, CHUNK = HZ * 30, WIN = 10;
+const hr = {on: false, v: 0, at: 0, bat: null};
+const ecg = {on: false, at: 0, n: 0, buf: new Float32Array(HZ * 20)};
+let device = null, manual = false, retry = 0;
+function chip(txt, c) { $('#chip').className = 'chip ' + (c || ''); $('#chip span').textContent = txt; }
+function chipOk() { if (hr.on) chip('Gurt' + (hr.bat != null ? ` · Akku ${hr.bat} %` : ' verbunden') + (ecg.on ? ' · EKG' : ' · ohne EKG'), !ecg.on || (hr.bat != null && hr.bat <= 20) ? 'warn' : 'ok'); }
+if (!navigator.bluetooth) $('#noBt').hidden = false;
+async function connect() {
+  if (!navigator.bluetooth) { toast('Bluetooth geht nur in Chrome oder Edge'); return false; }
+  try {
+    if (!device) {
+      const d = await navigator.bluetooth.requestDevice({filters: [{services: ['heart_rate']}], optionalServices: ['battery_service', PMD(0)]});
+      device = d; d.addEventListener('gattserverdisconnected', onDrop);
+    }
+    chip('Verbinde …', 'warn'); await setup(); return true;
+  } catch (e) {
+    if (e.name === 'NotFoundError' && !device) chip('Gurt verbinden'); else { chip('Gurt verbinden', 'bad'); toast('Verbindung fehlgeschlagen. Gurt anfeuchten und nochmal tippen.'); }
+    return false;
+  }
+}
+$('#chip').onclick = () => {
+  if (device && device.gatt.connected) { if (twice('dis')) { manual = true; device.gatt.disconnect(); } else toast('Zum Trennen nochmal tippen'); }
+  else connect();
+};
+async function setup() {
+  const srv = await device.gatt.connect();
+  const c = await (await srv.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+  c.addEventListener('characteristicvaluechanged', onHr); await c.startNotifications();
+  hr.on = true; retry++;
+  try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); hr.bat = (await b.readValue()).getUint8(0);
+    b.addEventListener('characteristicvaluechanged', e => { hr.bat = e.target.value.getUint8(0); chipOk(); }); await b.startNotifications(); } catch (e) {}
+  ecg.on = false;
+  try {
+    const s = await srv.getPrimaryService(PMD(0)), cp = await s.getCharacteristic(PMD(1)), d = await s.getCharacteristic(PMD(2));
+    cp.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; if (v.byteLength >= 4 && v.getUint8(0) === 0xF0 && v.getUint8(1) === 2) { ecg.on = v.getUint8(3) === 0 || v.getUint8(3) === 6; chipOk(); } });
+    await cp.startNotifications(); d.addEventListener('characteristicvaluechanged', onEcg); await d.startNotifications();
+    await cp.writeValueWithResponse(new Uint8Array([2, 0, 0, 1, 0x82, 0, 1, 1, 0x0E, 0])); ecg.on = true;
+  } catch (e) { ecg.on = false; }
+  chipOk();
+}
+async function onDrop() {
+  hr.on = ecg.on = false; hr.v = 0;
+  if (manual) { manual = false; chip('Gurt verbinden'); return; }
+  const me = ++retry; chip('Gurt weg, suche weiter …', 'bad');
+  for (let i = 0; me === retry && (rec || i < 10); i++) { // solange aufgezeichnet wird, unbegrenzt weiter versuchen
+    await sleep(Math.min(1000 * 2 ** i, 20000));
+    if (me !== retry || device.gatt.connected) return;
+    try { await setup(); return; } catch (e) {}
+  }
+  if (me === retry) chip('Gurt verbinden', 'bad');
+}
+function onHr(ev) {
+  const d = ev.target.value, f = d.getUint8(0), now = Date.now(), v = f & 1 ? d.getUint16(1, true) : d.getUint8(1);
+  if ((f & 4) && !(f & 2)) { hr.v = 0; return; } // kein Hautkontakt
+  if (rec && rec.lastAt && now - rec.lastAt > 5000) gap(rec.lastAt, now);
+  if (v) { hr.v = v; hr.at = now; if (rec) { rec.lastAt = now; const k = Math.floor((now - rec.r.id) / 10000); if (rec.bk !== k) { rec.bk = k; rec.bs = rec.bn = 0; } rec.bs += v; rec.bn++; while (rec.r.hr.length < k) rec.r.hr.push(0); rec.r.hr[k] = Math.round(rec.bs / rec.bn); } }
+  let i = (f & 1 ? 3 : 2) + (f & 8 ? 2 : 0);
+  if (f & 16) for (; i + 1 < d.byteLength; i += 2) if (rec) pushRR(d.getUint16(i, true) / 1.024, now);
+  if (rec && !ecg.on && now - rec.saved > 30000) save();
+}
+function onEcg(ev) {
+  const d = ev.target.value; if (d.byteLength < 13 || d.getUint8(0) !== 0 || (d.getUint8(9) & 0x7f) !== 0) return;
+  const now = Date.now(), cnt = Math.floor((d.byteLength - 10) / 3);
+  if (ecg.at && now - ecg.at > 3000) { flush(); ecg.buf.fill(0); ecg.n += HZ * WIN; if (rec) rec.pend = []; } // Lücke: sichtbar freilassen
+  for (let i = 0; i < cnt; i++) {
+    const o = 10 + i * 3; let v = d.getUint8(o) | d.getUint8(o + 1) << 8 | d.getUint8(o + 2) << 16; if (v & 0x800000) v -= 0x1000000;
+    ecg.buf[ecg.n % ecg.buf.length] = v;
+    if (rec) { if (!rec.c) rec.c = {s0: ecg.n - rec.n0, t0: now - (cnt - i) / HZ * 1000, d: new Int16Array(CHUNK), n: 0}; rec.c.d[rec.c.n++] = Math.max(-32768, Math.min(32767, v)); if (rec.c.n === CHUNK) flush(); }
+    ecg.n++;
+  }
+  ecg.at = now;
+  if (rec) while (rec.pend.length && ecg.n >= rec.pend[0].due) verify(rec.pend.shift());
+}
+const ecgLast = sec => { const k = Math.min(Math.round(sec * HZ), ecg.n, ecg.buf.length), o = new Array(k); for (let i = 0; i < k; i++) o[i] = ecg.buf[(ecg.n - k + i) % ecg.buf.length]; return o; };
+const ecgLive = () => ecg.on && Date.now() - ecg.at < 3000;
+
+/* ---------- Aufzeichnung ---------- */
+let rec = null;
+function resetRR() { if (rec) { rec.base = []; rec.ev = null; rec.prev = 0; } }
+function gap(a, b) { rec.r.gaps.push([a, b]); resetRR(); }
+function flush() { if (!rec || !rec.c || !rec.c.n) return; const c = rec.c; rec.c = null; put('ecg', {sid: rec.r.id, s0: c.s0, t0: c.t0, d: c.d.slice(0, c.n)}).catch(bad); save(); }
+function save() { rec.saved = Date.now(); rec.r.end = rec.lastAt || rec.saved; put('recs', rec.r).catch(bad); }
+function bad() { toast('Speichern fehlgeschlagen. Ist der Handyspeicher voll?'); }
+async function start() {
+  if (!hr.on && !await connect()) return;
+  const id = Date.now(), tag = $('#tags [aria-pressed=true]').textContent;
+  rec = {r: {id, end: id, tag, open: true, beats: 0, hr: [], ev: [], cnt: {ext: 0, cpl: 0, run: 0, unk: 0, art: 0}, gaps: [], rm: []}, n0: ecg.n, pend: [], base: [], saved: id, dq: [], dt: id};
+  save(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  wake(); if ($('#bg').checked) silent(true); ui();
+}
+function stop() { const r = rec.r; rmssdStep(Infinity); while (rec.pend.length) verify(rec.pend.shift()); flush(); r.open = false; save(); rec = null; silent(false); if (wl) wl.release(); ui(); show(r.id); }
+$('#go').onclick = () => { if (!rec) start(); else if (twice('stop')) stop(); else toast('Zum Beenden nochmal tippen'); };
+$('#tags').onclick = e => { if (e.target.tagName !== 'BUTTON') return; [...e.currentTarget.children].forEach(b => b.setAttribute('aria-pressed', b === e.target)); if (rec) { rec.r.tag = e.target.textContent; save(); } };
+
+/* ---------- Schläge einordnen ----------
+   ext = einzelner früher Schlag mit Pause · cpl = zwei in Folge · run = drei oder mehr in Folge
+   unk = unklar · art = Messfehler. Ein Pulswechsel (Aufstehen usw.) zählt nicht. */
+function pushRR(rr, now) {
+  rec.r.beats++;
+  if (rr < 200 || rr > 3500) return resetRR();
+  const R = rec, prev = R.prev; R.prev = rr;
+  if (R.base.length < 6) { R.base.push(rr); return; }
+  const m = median(R.base), x = rr / m;
+  if (!R.ev) {
+    if (x < 0.8 && rr < prev * 0.82) { R.ev = {m, g: [x]}; return; }
+    if (x > 1.45) { event('mis', now, 1); R.prev = 0; return; }
+    if (prev && Math.abs(x - 1) < 0.2 && Math.abs(prev / m - 1) < 0.2) R.dq.push((rr - prev) ** 2);
+    rmssdStep(now);
+    R.base.push(rr); if (R.base.length > 9) R.base.shift(); return;
+  }
+  const g = R.ev.g; g.push(x); const k = g.length - 1, sum = g.reduce((a, b) => a + b, 0);
+  const done = c => { R.ev = null; R.prev = 0; if (c) event(c, now, k); };
+  const dbl = g[0] + g[1] > 0.8 && g[0] + g[1] < 1.2;
+  if (k === 1 && dbl) return; // doppelt gezählt oder zwei Extraschläge? Der nächste Abstand entscheidet
+  if (k === 2 && dbl && x > 0.8 && x < 1.25) return done('art');
+  if (x >= 0.9) return done(x > 1.03 && sum > (k + 1) * 0.8 && sum < (k + 1) * 1.13 ? (k === 1 ? 'ext' : k === 2 ? 'cpl' : 'run') : 'unk');
+  if (k >= 7) { const l = g.slice(2), a = median(l); R.base = l.map(y => y * m); done(l.every(y => Math.abs(y / a - 1) < 0.15) ? null : 'unk'); } // neues Pulsniveau
+}
+function rmssdStep(now) { if (now - rec.dt < 300000) return; if (rec.dq.length >= 60) rec.r.rm.push(Math.round(Math.sqrt(rec.dq.reduce((a, b) => a + b, 0) / rec.dq.length))); rec.dq = []; rec.dt = now; }
+function event(k, now, len) {
+  const e = {t: now, k, len, m: Math.round(median(rec.base)), n: ecg.n, due: ecg.n + HZ * 2.5};
+  if (ecgLive()) rec.pend.push(e); else book(e, k === 'mis' ? 'art' : k, null);
+}
+function book(e, k, s) { rec.r.cnt[k]++; rec.r.ev.push({t: e.t, k, len: e.len, m: e.m, s}); }
+function verify(e) { // im EKG nachsehen, ob der Schlag wirklich so da ist
+  const v = ecgLast(WIN), off = ecg.n - v.length, from = e.n - HZ * (4 + e.len) - off, to = e.n + HZ - off, {p, iv, T} = rTrack(v, e.m);
+  let k = e.k, at = e.n - off - HZ * 1.5;
+  if (!T) k = k === 'art' || k === 'mis' ? 'art' : 'unk';
+  else {
+    const g = iv.map(x => x / T), near = i => p[i] >= from && p[i] <= to; let hit = null;
+    for (let j = 0; j + 1 < g.length && !hit; j++) if (g[j] < 0.82 && near(j + 1)) {
+      if (g[j + 1] > 1.03 && g[j] + g[j + 1] > 1.6 && g[j] + g[j + 1] < 2.25) hit = ['ext', p[j + 1]];
+      else if (g[j + 1] < 0.85 && g[j + 2] > 1.03) hit = ['cpl', p[j + 1]];
+    }
+    const even = g.every((x, j) => Math.abs(x - 1) < 0.2 || !near(j + 1));
+    if (hit && k !== 'run') { k = hit[0]; at = hit[1]; e.len = k === 'cpl' ? 2 : 1; }
+    else if (even) k = k === 'run' ? 'unk' : 'art'; // mehrere in Folge nie als Messfehler verstecken
+    else if (k !== 'run' && k !== 'art') k = 'unk';
+  }
+  const s = Math.max(0, Math.round(off + at - rec.n0)), l = rec.r.ev[rec.r.ev.length - 1];
+  if (l && l.s != null && l.k !== 'art' && Math.abs(l.s - s) < HZ * 0.3) return; // dieselbe Stelle nicht doppelt zählen
+  book(e, k, s);
+}
+// R-Zacken über den Takt finden. Alle spitzen Zacken sind Kandidaten; gewählt wird die Folge, die am besten
+// zu einem gleichmäßigen Grundtakt passt. Verwackler (auch sehr hohe) fallen heraus, flache echte Zacken bleiben.
+// Ein Schlag, der zu früh kommt und auf den eine Pause folgt, bleibt als solcher erhalten.
+const RR_MIN = 290, RR_MAX = 1800; // plausibler Grundtakt: Puls 33–207
+function rTrack(v, m) { // m = bekannter Grundabstand in ms, falls vorhanden
+  const n = v.length, none = {p: [], iv: [], T: 0};
+  if (n < ECG_HZ * 2) return none;
+  const w = Math.round(0.055 * ECG_HZ); let c = [];
+  for (let i = 1; i < n - 1; i++) {
+    if (v[i] < v[i - 1] || v[i] <= v[i + 1]) continue;
+    let top = true, l = Infinity, r = Infinity;
+    for (let k = Math.max(0, i - w); k <= Math.min(n - 1, i + w); k++) {
+      if (Math.abs(k - i) <= 4 && v[k] > v[i]) { top = false; break; }
+      if (k < i) l = Math.min(l, v[k]); else if (k > i) r = Math.min(r, v[k]);
+    }
+    if (top) { const h = Math.min(v[i] - l, v[i] - r); if (h > 0) c.push({i, h}); }
+  }
+  if (c.length < 4) return none;
+  // Übliche Zackenhöhe: Median der höchsten Kandidaten je 0,8 s (einzelne Riesenzacken zählen dadurch nicht)
+  const win = Math.round(0.8 * ECG_HZ), tops = [];
+  for (let a = 0; a + win <= n; a += win >> 1) tops.push(Math.max(0, ...c.filter(x => x.i >= a && x.i < a + win).map(x => x.h)));
+  const ref = median(tops); if (!(ref > 0)) return none;
+  c = c.filter(x => x.h > 0.25 * ref); if (c.length < 4) return none; // Rauschen auf der Grundlinie ist kein Schlag
+  c.forEach(x => { x.s = Math.min(1, x.h / ref) - 0.3; });
+  let best = null;
+  for (let T = m ? m * 0.8 : RR_MIN; T <= (m ? m * 1.25 : RR_MAX); T *= 1.025) {
+    const t = T * ECG_HZ / 1000, D = [];
+    for (let j = 0; j < c.length; j++) {
+      const skip = q => 0.6 * Math.max(0, q / t - 0.7); // Rand ohne erkannten Schlag
+      let b = {q: c[j].s - skip(c[j].i), from: null, early: 0};
+      let f = null; // zweiter früher Schlag in Folge
+      let e = null; // Zustand „dieser Schlag kam zu früh“
+      for (let k = j - 1; k >= 0; k--) {
+        const g = (c[j].i - c[k].i) / t; if (g > 3.4) break; if (g < 0.4) continue;
+        const near = Math.max(1, Math.round(g)), dev = Math.abs(g / near - 1);
+        // gleichmäßig weiter; ausgelassene Schläge kosten
+        if (dev < 0.2) { const q = D[k].b.q + c[j].s - 20 * dev * dev - 0.8 * (near - 1); if (q > b.q) b = {q, from: k, st: 'b'}; }
+        // zu früher Schlag
+        if (g < 0.82) { const q = D[k].b.q + c[j].s - 0.7; if (!e || q > e.q) e = {q, from: k, st: 'b', g}; }
+        if (g < 0.82 && D[k].e) { const q = D[k].e.q + c[j].s - 0.7; if (!f || q > f.q) f = {q, from: k, st: 'e', g: D[k].e.g + g}; }
+        const F = D[k].f; if (F && g > 1.03 && F.g + g > 2.4 && F.g + g < 3.3) { const q = F.q + c[j].s; if (q > b.q) b = {q, from: k, st: 'f'}; }
+        // Pause danach: beide Abstände zusammen etwa zwei normale (oder etwas weniger)
+        const E = D[k].e; if (E && g > 1.03 && E.g + g > 1.65 && E.g + g < 2.2) { const q = E.q + c[j].s; if (q > b.q) b = {q, from: k, st: 'e'}; }
+      }
+      D.push({b, e, f});
+    }
+    for (let j = 0; j < c.length; j++) {
+      const q = D[j].b.q - 0.6 * Math.max(0, (n - 1 - c[j].i) / t - 0.7);
+      if (!best || q / Math.sqrt(n / t) > best.q) best = {q: q / Math.sqrt(n / t), D, j, t, abs: q / (n / t)};
+    }
+  }
+  if (!best || best.abs < 0.2) return none; // kein glaubwürdiger Takt
+  const p = []; let j = best.j, st = 'b';
+  while (j != null) { p.unshift(c[j].i); const x = best.D[j][st]; j = x.from; st = x.st || 'b'; }
+  if (p.length < 4) return none;
+  const iv = []; for (let k = 1; k < p.length; k++) iv.push((p[k] - p[k - 1]) * 1000 / ECG_HZ);
+  const T0 = best.t * 1000 / ECG_HZ, one = iv.filter(x => Math.abs(x / T0 - 1) < 0.2);
+  return {p, iv, T: one.length ? median(one) : T0};
+}
+
+/* ---------- Bildschirm und Hintergrund ---------- */
+let wl = null;
+async function wake() { try { if (rec && !wl && navigator.wakeLock) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else wake(); });
+window.addEventListener('beforeunload', e => { if (rec) { flush(); e.preventDefault(); e.returnValue = ''; } });
+let au = null;
+function silent(on) {
+  if (!on) { if (au) au.pause(); return; }
+  if (!au) { // 10 s praktisch unhörbares Signal
+    const n = 80000, b = new DataView(new ArrayBuffer(44 + n)), w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) b.setUint8(44 + i, i % 400 ? 128 : 129);
+    au = new Audio(URL.createObjectURL(new Blob([b], {type: 'audio/wav'}))); au.loop = true;
+  }
+  au.play().catch(() => toast('Hintergrund-Ton wurde blockiert'));
+  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({title: 'Ruhepuls zeichnet auf'});
+}
+try { $('#bg').checked = localStorage.getItem('ruhepuls.bg') === '1'; } catch (e) {}
+$('#bg').onchange = e => { try { localStorage.setItem('ruhepuls.bg', e.target.checked ? '1' : '0'); } catch (x) {} if (rec) silent(e.target.checked); };
+let lastTap = 0;
+$('#darkBtn').onclick = () => { $('#dark').hidden = false; lastTap = 0; drawDark(); toast('Zweimal schnell tippen zum Zurückkehren'); try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} };
+$('#dark').onpointerdown = () => { const n = Date.now(); if (n - lastTap < 450) { $('#dark').hidden = true; if (document.fullscreenElement) document.exitFullscreen(); } lastTap = n; };
+function drawDark() { const m = Math.floor(Date.now() / 60000), d = $('#dark div'); d.style.left = 10 + (m * 17) % 60 + '%'; d.style.top = 10 + (m * 23) % 75 + '%'; d.innerHTML = `${fresh() ? hr.v : '--'}<small>${rec ? dur(Date.now() - rec.r.id) : ''}${hr.on ? '' : ' · Gurt weg'}</small>`; }
+
+/* ---------- Anzeige ---------- */
+const fresh = () => hr.v && Date.now() - hr.at < 5000;
+const EXT = r => r.cnt.ext + r.ev.reduce((a, e) => a + (e.k === 'cpl' || e.k === 'run' ? e.len : 0), 0);
+const avg = r => { const a = r.hr.filter(Boolean); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0; };
+function low(r) { let b = 0; for (let i = 0; i + 6 <= r.hr.length; i++) { const w = r.hr.slice(i, i + 6); if (w.every(Boolean)) { const m = w.reduce((x, y) => x + y, 0) / 6; if (!b || m < b) b = m; } } return Math.round(b); }
+function ui() {
+  $('#go').textContent = rec ? 'Beenden' : 'Aufzeichnung starten'; $('#go').className = 'btn ' + (rec ? 'stop' : 'main'); $('#darkBtn').hidden = !rec;
+  if (!rec) $('#dark').hidden = true; tick();
+}
+function tick() {
+  if (document.hidden) return;
+  $('#bpm').textContent = fresh() ? hr.v : '--';
+  $('#state').textContent = rec ? (fresh() ? `Aufzeichnung läuft seit ${clock(rec.r.id)}` : 'Kein Signal vom Gurt') : hr.on ? (fresh() ? 'Verbunden, noch keine Aufzeichnung' : 'Verbunden, warte auf Puls. Elektroden feucht?') : 'Gurt anlegen, Elektroden anfeuchten, verbinden';
+  if (rec) { $('#vDur').textContent = dur(Date.now() - rec.r.id); $('#vExt').textContent = EXT(rec.r); $('#vAvg').textContent = avg(rec.r) || '--'; $('#vMin').textContent = low(rec.r) || '--'; }
+  if (!$('#dark').hidden) drawDark(); else if (!$('#live').hidden) trace();
+}
+setInterval(tick, 1000);
+function trace() {
+  const c = $('#trace'), W = c.width = c.clientWidth * devicePixelRatio, H = c.height = c.clientHeight * devicePixelRatio, x = c.getContext('2d');
+  if (!ecgLive()) { x.fillStyle = '#97A2A9'; x.font = `${14 * devicePixelRatio}px sans-serif`; x.textAlign = 'center'; x.fillText('EKG erscheint, sobald der Gurt sendet', W / 2, H / 2); return; }
+  const v = ecgLast(5); let a = Math.min(...v), b = Math.max(...v); if (b - a < 300) b = a + 300;
+  x.strokeStyle = '#6CCB45'; x.lineWidth = 1.6 * devicePixelRatio; x.lineJoin = 'round'; x.beginPath(); v.forEach((y, i) => x.lineTo(i / (v.length - 1) * W, H * .92 - (y - a) / (b - a) * H * .84)); x.stroke();
+}
+const tabs = w => { ['live', 'hist', 'detail'].forEach(i => { $('#' + i).hidden = i !== w; }); $('#tLive').setAttribute('aria-selected', w === 'live'); $('#tHist').setAttribute('aria-selected', w !== 'live'); scrollTo(0, 0); };
+$('#tLive').onclick = () => { tabs('live'); tick(); }; $('#tHist').onclick = list;
+const label = {ext: 'Extraschlag-Muster', cpl: 'Zwei Extraschläge in Folge', run: 'Mehrere frühe Schläge in Folge', unk: 'Unklar', art: 'Messfehler'};
+const extTxt = r => { const n = EXT(r); return `${n} mögl. Extraschl${n === 1 ? 'ag' : 'äge'}`; };
+async function list() {
+  tabs('hist'); const rs = await allRecs();
+  $('#list').innerHTML = rs.length ? '' : '<div class="box">Noch keine Aufzeichnung. Starte die erste unter „Messen“.</div>';
+  for (const r of rs) { const b = document.createElement('button'); b.className = 'item'; const live = rec && rec.r.id === r.id;
+    b.innerHTML = `<b>${day(r.id)}, ${clock(r.id)}</b><br><span class="mut">${r.tag} · ${live ? 'läuft gerade' : dur(r.end - r.id)} · Ø ${avg(r) || '--'} · ${extTxt(r)}</span>`; b.onclick = () => live ? toast('Auswertung nach dem Beenden') : show(r.id); $('#list').append(b); }
+  try { const e = await navigator.storage.estimate(); $('#used').textContent = `Belegt: ${nf(e.usage / 1e6, 1)} MB. Automatisch wird nichts gelöscht.`; } catch (e) { $('#used').textContent = 'Automatisch wird nichts gelöscht.'; }
+}
+$('#delOld').onclick = async () => {
+  const d = $('#delDate').value; if (!d) return toast('Bitte zuerst ein Datum wählen');
+  const lim = new Date(d + 'T00:00').getTime(), rs = (await allRecs()).filter(r => r.id < lim && !(rec && rec.r.id === r.id));
+  if (!rs.length) return toast('Nichts Älteres vorhanden');
+  if (!twice('old' + d)) return toast(`${rs.length} Aufzeichnung${rs.length > 1 ? 'en' : ''} löschen? Nochmal tippen.`);
+  for (const r of rs) await delRec(r.id); toast('Gelöscht'); list();
+};
+function ecgSvg(v0, big, m) {
+  const v = v0.map(a => a == null ? 0 : a), {p, iv, T} = rTrack(v, m), W = 340, H = big ? 130 : 100, s = v0.filter(a => a != null).sort((a, b) => a - b);
+  if (!s.length) return '<p class="mut">Hier gibt es kein EKG (Lücke).</p>';
+  const lo = s[Math.floor(s.length * .003)], hi = s[Math.floor(s.length * .998)], x = i => i / (v.length - 1) * W, y = a => 16 + (1 - (Math.min(hi, Math.max(lo, a)) - lo) / Math.max(200, hi - lo)) * (H - 20);
+  let d = '', pen = 'M'; v0.forEach((a, i) => { if (a == null) pen = 'M'; else { d += pen + x(i).toFixed(1) + ' ' + y(a).toFixed(1); pen = 'L'; } });
+  const lab = iv.map((g, j) => T && Math.abs(g / T - 1) >= .18 ? `<text x="${((x(p[j]) + x(p[j + 1])) / 2).toFixed(1)}" y="10" text-anchor="middle" font-size="10" font-weight="700" fill="var(--red)">${Math.round(g)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="EKG-Ausschnitt">${lab}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.1" stroke-linejoin="round"/>${p.map(i => `<circle cx="${x(i).toFixed(1)}" cy="${y(v[i]).toFixed(1)}" r="2" fill="var(--red)"/>`).join('')}</svg>`;
+}
+function hrSvg(r) {
+  const W = 340, H = 120, n = Math.max(2, r.hr.length), step = Math.max(1, Math.ceil(n / 340)), a = r.hr.filter(Boolean); if (a.length < 2) return '';
+  const lo = Math.floor((Math.min(...a) - 3) / 10) * 10, hi = Math.ceil((Math.max(...a) + 3) / 10) * 10, L = 24, x = i => L + i / (n - 1) * (W - L), y = b => 6 + (hi - b) / (hi - lo) * 80;
+  let d = '', pen = 'M'; for (let i = 0; i < n; i += step) { const w = r.hr.slice(i, i + step).filter(Boolean); if (!w.length) { pen = 'M'; continue; } d += pen + x(i).toFixed(1) + ' ' + y(w.reduce((p, q) => p + q, 0) / w.length).toFixed(1); pen = 'L'; }
+  const tick = [lo, (lo + hi) / 2, hi].map(b => `<line x1="${L}" x2="${W}" y1="${y(b)}" y2="${y(b)}" stroke="var(--line)" stroke-width=".6"/><text x="0" y="${y(b) + 3}" font-size="10" fill="var(--ink-2)">${b}</text>`).join('');
+  const mk = r.ev.filter(e => e.k !== 'art').map(e => `<rect x="${x((e.t - r.id) / 10000).toFixed(1)}" y="92" width="1.4" height="9" class="${e.k}" fill="currentColor"/>`).join('');
+  return `<svg id="hrs" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pulsverlauf">${tick}<path d="${d}" fill="none" stroke="var(--blue)" stroke-width="1.5"/>${mk}<text x="${L}" y="115" font-size="10" fill="var(--ink-2)">${clock(r.id)}</text><text x="${W}" y="115" text-anchor="end" font-size="10" fill="var(--ink-2)">${clock(r.end)}</text></svg>`;
+}
+async function show(id) {
+  const r = (await allRecs()).find(x => x.id === id); if (!r) return list(); tabs('detail');
+  const n = EXT(r), gapMs = r.gaps.reduce((a, g) => a + g[1] - g[0], 0), ms = Math.max(1, r.end - r.id - gapMs), pct = r.beats ? n / r.beats * 100 : 0, el = $('#detail');
+  const hours = {}; r.ev.forEach(e => { const h = new Date(e.t).setMinutes(0, 0, 0); if (e.k === 'ext' || e.k === 'cpl' || e.k === 'run') hours[h] = (hours[h] || 0) + e.len; });
+  let rows = ''; if (ms > 3600000) for (let h = new Date(r.id).setMinutes(0, 0, 0); h < r.end; h += 3600000) { const s = r.hr.slice(Math.max(0, Math.floor((h - r.id) / 10000)), Math.max(0, Math.floor((h + 3600000 - r.id) / 10000))).filter(Boolean); rows += `<tr><td>${clock(h)}</td><td>${s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : '--'}</td><td>${hours[h] || 0}</td></tr>`; }
+  el.innerHTML = `<b style="font-size:20px">${day(r.id)}</b><div class="mut">${r.tag} · ${clock(r.id)} bis ${clock(r.end)}</div>
+  <div class="grid"><div><b>${dur(r.end - r.id)}</b><span>Dauer</span></div><div><b>${n}</b><span>mögl. Extraschläge</span></div>
+  <div><b>${avg(r) || '--'}</b><span>Ø Puls</span></div><div><b>${low(r) || '--'}</b><span>Tiefster Puls (1 min)</span></div></div>
+  <div class="box"><p><b>${nf(n / (ms / 3600000), 1)}</b> pro Stunde, <b>${nf(pct, 2)} %</b> von ${r.beats.toLocaleString('de-DE')} Schlägen</p>
+  ${r.cnt.cpl || r.cnt.run ? `<p class="cpl">${r.cnt.cpl}× zwei in Folge${r.cnt.run ? `, ${r.cnt.run}× drei oder mehr in Folge` : ''}</p>` : ''}
+  <p class="mut">${r.cnt.unk} unklar, ${r.cnt.art} Messfehler${r.gaps.length ? ` · ${r.gaps.length} Lücke${r.gaps.length > 1 ? 'n' : ''}, zusammen ${dur(gapMs)}` : ''}</p>
+  ${r.rm.length ? `<p class="mut">Herzfrequenzvariabilität (RMSSD): ${Math.round(median(r.rm))} ms, nur in Ruhe aussagekräftig</p>` : ''}</div>
+  <h2>Pulsverlauf</h2><p class="mut small" style="margin:0 0 6px">Antippen springt im EKG an diese Stelle.</p>${hrSvg(r)}
+  ${rows ? `<h2>Nach Uhrzeit</h2><table><tr><th>ab</th><th>Ø Puls</th><th>Extraschläge</th></tr>${rows}</table>` : ''}
+  <h2>EKG durchblättern</h2><div class="box"><div id="nav"></div><div class="row"><button class="btn" id="back" aria-label="10 Sekunden zurück">‹ 10 s</button><button class="btn" id="fwd" aria-label="10 Sekunden vor">10 s ›</button></div></div>
+  <h2>Auffällige Stellen</h2><div id="evs"></div><button class="btn" id="more" style="width:100%;margin-top:12px" hidden>Mehr anzeigen</button>
+  <p class="mut small">Eine einzelne Brustableitung, kein medizinisches EKG. Je 10 Sekunden, rote Zahlen sind abweichende Abstände in ms.</p>
+  <div class="row"><button class="btn del" id="del">Löschen</button><button class="btn stop" id="close">Zurück</button></div>`;
+  let pos = 0; const nav = async s => { const e = await readEcg(id, Math.max(0, s), HZ * WIN); pos = Math.max(0, s); $('#nav').innerHTML = `<div class="mut small">${e.t0 ? clock(e.t0, true) + ' Uhr' : ''}</div>${ecgSvg(e.v, true)}`; };
+  $('#back').onclick = () => nav(pos - HZ * WIN); $('#fwd').onclick = async () => { const e = await readEcg(id, pos + HZ * WIN, HZ * WIN * 2); if (e.v.some(a => a != null)) nav(pos + HZ * WIN); else toast('Ende der Aufzeichnung'); }; nav(0);
+  if ($('#hrs')) $('#hrs').onclick = async e => { const b = $('#hrs').getBoundingClientRect(), f = Math.min(1, Math.max(0, ((e.clientX - b.left) / b.width * 340 - 24) / 316)); await nav(await sampleAt(id, r.id + f * (r.hr.length - 1) * 10000)); $('#nav').scrollIntoView({block: 'center', behavior: 'smooth'}); };
+  const rank = {run: 0, cpl: 1, ext: 2, unk: 3}, evs = r.ev.filter(e => e.k !== 'art').sort((a, b) => rank[a.k] - rank[b.k] || a.t - b.t); let shown = 0;
+  const more = async () => { const part = evs.slice(shown, shown + 15); shown += part.length; $('#more').hidden = shown >= evs.length;
+    for (const e of part) { const d = document.createElement('div'); d.className = 'box'; const w = e.s == null ? null : await readEcg(id, Math.max(0, e.s - HZ * 5), HZ * WIN); d.innerHTML = `<div class="small"><span class="${e.k}">●</span> ${clock(e.t, true)} Uhr: ${label[e.k]}</div>${w ? ecgSvg(w.v, false, e.m) : '<p class="mut small">Ohne EKG erkannt</p>'}`; $('#evs').append(d); } };
+  if (evs.length) more(); else $('#evs').innerHTML = '<p class="mut">Keine.</p>'; $('#more').onclick = more;
+  $('#close').onclick = list; $('#del').onclick = async () => { if (!twice('del')) return toast('Wirklich löschen? Nochmal tippen.'); await delRec(id); toast('Gelöscht'); list(); };
+}
+(async () => { for (const r of await allRecs()) if (r.open) { r.open = false; await put('recs', r); toast('Die letzte Aufzeichnung wurde unterbrochen und bis dahin gerettet.'); } })();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
